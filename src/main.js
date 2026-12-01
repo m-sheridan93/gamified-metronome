@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { Capacitor } from '@capacitor/core'
 import './style.css'
 import App from './App.vue'
 import { createVuetify } from 'vuetify'
@@ -7,6 +8,7 @@ import * as directives from 'vuetify/directives'
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css' // icon font for Vuetify's mdi-* icons
 import { initProgress } from './composables/useProgress'
+import { setStorageAdapter } from './lib/storage'
 import { savedAppearance } from './composables/useAppearance'
 
 // Palette (see docs/planning/design-assets.md). Backgrounds stay Vuetify's neutral white
@@ -42,8 +44,17 @@ const vuetify = createVuetify({
     },
 })
 
-// Load saved progress first, so every component sees the user's real data on setup.
-initProgress().then(() => {
+async function start() {
+    // In the iOS / Android app, save to files instead of the web view's localStorage,
+    // which the OS can clear. Loaded only there, so the web build doesn't carry it.
+    if (Capacitor.isNativePlatform()) {
+        const { fileStorageAdapter } = await import('./lib/nativeStorage')
+        setStorageAdapter(fileStorageAdapter)
+    }
+    // Load saved progress first, so every component sees the user's real data on setup.
+    await initProgress()
     vuetify.theme.change(savedAppearance()) // the saved light / dark choice, before first paint
     createApp(App).use(vuetify).mount('#app')
-})
+}
+
+start()
