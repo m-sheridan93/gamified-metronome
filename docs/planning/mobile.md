@@ -45,13 +45,12 @@ This is a one-time hump (provisioning, signing, first submission), not ongoing w
 
 ## What changes in the app
 
-- **Storage**: ready. `storage.js` reads and writes through an async adapter, and
-  progress loads before the app mounts. On native, call `setStorageAdapter(...)` at
-  startup with a native adapter. Pick the store with data size in mind:
-  `@capacitor/preferences` is meant for small key-value settings, but the save blob grows
-  with every logged session, so a JSON file via `@capacitor/filesystem` (or SQLite later)
-  is likely the better fit. On first native launch, copy any existing WebView
-  `localStorage` data into the native store (one-time migration).
+- **Storage**: done. On iOS / Android, `main.js` swaps in `fileStorageAdapter`
+  (`src/lib/nativeStorage.js`, using `@capacitor/filesystem`): each key is a JSON file
+  in the app's data folder, which the OS doesn't clear and device backups include.
+  Writes go to a temp file and are renamed into place, and are also copied to
+  `localStorage`. That copy is what moves existing data across on the first launch, and
+  it's a fallback if a file can't be read. The web build still uses `localStorage`.
 - **Lifecycle**: `@capacitor/app` for pause/resume (useful for session timing and any
   future idle logic).
 - **Metronome audio**: decide **keep-screen-awake vs true background audio**: a
@@ -145,8 +144,8 @@ second or two.
   the phone's mode, so with the in-app switch set opposite to the phone it can be hard to
   read. Fix with the official `@capacitor/status-bar` plugin (`setStyle` on each change).
 - **Keep the screen awake** during practice (keep-awake plugin).
-- **Native storage adapter** (see "What changes in the app" above), plus a one-time
-  migration from WebView `localStorage`.
+- ~~Native storage adapter~~ Done: saves go to files on the device, and existing
+  `localStorage` data moves across on first launch (see "What changes in the app").
 - ~~App icon~~ Done (v1): the author's own design; source and export in `design/`.
   Replace `design/icon-1024.png` and copy it over
   `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` to update it.
