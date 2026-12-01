@@ -29,6 +29,9 @@ comes with sign-in.
 Numbered SQL files, run once each, in order. Never edit one that has already been run;
 add a new file instead.
 
-| File | What |
-|---|---|
-| `001_initial_schema.sql` | profiles, sessions, presets, daily practice, with RLS on every table |
+| File | What | Run on the Neon project |
+|---|---|---|
+| `001_initial_schema.sql` | profiles, sessions, presets, daily practice, with RLS on every table | 1 Dec 2026 |
+
+The project is `long-pond-81289983`, in AWS Frankfurt (`eu-central-1`), with Neon Auth and
+the Data API enabled.
