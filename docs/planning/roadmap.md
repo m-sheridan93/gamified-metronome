@@ -101,8 +101,8 @@ Android, no new language.
   `npm run ios` builds, syncs, and opens it in Xcode.
 - ~~Run on the author's iPhone~~ Done: free Apple ID, steps in `mobile.md`.
 - **Mobile polish**: (status-bar colour, bottom tab bar, playing with the silent switch
-  on, and the app icon done) mixing with other apps' audio, keep-awake, native storage
-  adapter, and a launch screen. Details in `mobile.md`.
+  on, the app icon, and native storage done) mixing with other apps' audio, keep-awake,
+  and a launch screen. Details in `mobile.md`.
 - **Android**: not started (Android Studio, then `cap add android`).
 
 ## Investigations (research before planning)
