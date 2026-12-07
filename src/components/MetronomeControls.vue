@@ -1,13 +1,16 @@
 <template>
   <div>
     <!-- Tempo: - / typed BPM / +, a slider, and tap tempo -->
-    <div class="d-flex align-center justify-center" style="gap: 12px;">
+    <div class="d-flex align-center justify-center" style="gap: 20px;">
       <v-btn icon="mdi-minus" variant="outlined" size="large" class="no-callout" aria-label="Slower"
              @pointerdown="startHold($event, -1)" @pointerup="endHold" @pointerleave="endHold"
              @pointercancel="endHold" @click="keyboardOnly($event, () => step(-1))"/>
-      <v-text-field v-model="draft" type="number" inputmode="numeric" :min="MIN_BPM" :max="MAX_BPM"
-                    variant="plain" hide-details suffix="bpm" class="bpm-input" aria-label="BPM"
-                    @focus="editing = true" @blur="commit" @keyup.enter="$event.target.blur()"/>
+      <div class="bpm-display">
+        <input v-model="draft" type="number" inputmode="numeric" :min="MIN_BPM" :max="MAX_BPM"
+               class="bpm-input" aria-label="BPM"
+               @focus="editing = true" @blur="commit" @keyup.enter="$event.target.blur()">
+        <div class="text-caption text-medium-emphasis">bpm</div>
+      </div>
       <v-btn icon="mdi-plus" variant="outlined" size="large" class="no-callout" aria-label="Faster"
              @pointerdown="startHold($event, 1)" @pointerup="endHold" @pointerleave="endHold"
              @pointercancel="endHold" @click="keyboardOnly($event, () => step(1))"/>
@@ -127,20 +130,34 @@ function keyboardOnly(event, action) {
   touch-action: manipulation;
 }
 
-.bpm-input {
-  flex: 0 1 150px;
+.bpm-display {
+  width: 120px;
+  text-align: center;
+  line-height: 1;
 }
 
-.bpm-input :deep(input) {
+/* A plain input styled as a big number; an underline shows while you're typing. */
+.bpm-input {
+  width: 100%;
   text-align: center;
-  font-size: 2.5rem;
+  font-size: 2.75rem;
   font-weight: 500;
+  line-height: 1.1;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  outline: none;
   -moz-appearance: textfield;
 }
 
+.bpm-input:focus {
+  border-bottom-color: rgb(var(--v-theme-primary));
+}
+
 /* Hide the number input's spinner arrows; - and + do that job. */
-.bpm-input :deep(input::-webkit-outer-spin-button),
-.bpm-input :deep(input::-webkit-inner-spin-button) {
+.bpm-input::-webkit-outer-spin-button,
+.bpm-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
