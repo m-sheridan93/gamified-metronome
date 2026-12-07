@@ -49,11 +49,12 @@ item reaches "Next".
   fields: each tempo step is a whole number of plays, the adjusted total is shown, and the
   running view shows "Play X of N". Possible follow-ups: a minutes / plays switch on each
   block in the editor, and a small tempo staircase preview before starting.
-- ~~Time signatures and accents~~ Done (v1). Quick picks 2/4, 3/4, 4/4 and 6/8, or
-  Custom (1 to 16 over 4 or 8). Each beat is accent, normal or silent: tap its dot to
-  change it. BPM counts the bottom-number note. One time signature per session plan,
-  saved with presets. Possible follow-ups: a time signature per step, 2/2 and x/16,
-  subdivisions.
+- ~~Time signatures, accent and subdivisions~~ Done (v1). Quick picks 2/4, 3/4, 4/4
+  and 6/8, or Custom (1 to 16 over 4 or 8). BPM counts the bottom-number note. A switch
+  accents beat 1 (higher and louder). Subdivisions add quiet clicks between beats:
+  2 per beat, triplets, 4 per beat, or swing. One setting per session plan, saved with
+  presets. Possible follow-ups: per-beat accents (built, then left out for simplicity),
+  a time signature per step, 2/2 and x/16.
 - **Badges / medals / rewards**: plan now, but needs **human-designed art** (no AI
   visuals), so hold the visual polish until assets exist. Logic can use `mdi` placeholders.
 - **Practice tips / guided templates**: curated, science-backed guidance shown during
