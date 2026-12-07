@@ -7,19 +7,6 @@
  * (a tempo is never cut off mid-song).
  */
 
-/** Parse a song length like "3:12" (m:ss) or "3.5" (minutes) into seconds, or null. */
-export function parseSongLength(text) {
-  const s = String(text ?? '').trim()
-  if (!s) return null
-  const mmss = s.match(/^(\d+):([0-5]?\d)$/)
-  if (mmss) {
-    const seconds = Number(mmss[1]) * 60 + Number(mmss[2])
-    return seconds > 0 ? seconds : null
-  }
-  const minutes = Number(s)
-  return Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60) : null
-}
-
 /**
  * Build the ramp.
  * @param goal         target tempo in bpm, reached on the last block

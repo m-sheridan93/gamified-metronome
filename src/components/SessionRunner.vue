@@ -81,10 +81,10 @@
         <v-text-field v-model.number="goalSteps" label="Steps (optional)" type="number" min="1"
                       density="compact" persistent-hint class="mb-3"
                       hint="How many tempo changes. Leave blank for one per minute."/>
-        <v-text-field v-model="songText" label="Song length (optional)" placeholder="m:ss, e.g. 3:12"
-                      density="compact" persistent-hint class="mb-4"
-                      :error-messages="songText && !songSeconds ? 'Use m:ss, e.g. 3:12' : []"
-                      hint="Each step becomes whole plays of the song, so it never stops mid-song."/>
+        <SongLengthPicker v-model="songSeconds"/>
+        <div class="text-caption text-medium-emphasis mt-1 mb-4">
+          Each step becomes whole plays of the song, so it never stops mid-song.
+        </div>
         <v-btn block color="secondary" :disabled="!goalBpm || !goalMinutes" @click="autoBuild">
           <v-icon start>mdi-auto-fix</v-icon> Generate
         </v-btn>
@@ -189,12 +189,13 @@ import {useSessionRunner} from '../composables/useSessionRunner'
 import MeterPicker from './MeterPicker.vue'
 import BeatDots from './BeatDots.vue'
 import TempoStaircase from './TempoStaircase.vue'
+import SongLengthPicker from './SongLengthPicker.vue'
 import {usePresets, sameBlocks, suggestName, presetMeter, DEFAULT_SELECTION} from '../composables/usePresets'
 import {DEFAULT_METER, cleanMeter, sameMeter, meterLabel} from '../lib/meter'
 import {MIN_BPM, MAX_BPM} from '../composables/useMetronome'
 import {MIN_LOGGED_SECONDS} from '../composables/useSessionLog'
 import {formatClock, formatDuration, plural} from '../lib/format'
-import {generateRamp, parseSongLength} from '../lib/ramp'
+import {generateRamp} from '../lib/ramp'
 
 const {
   presets, savePreset, deletePreset, markUsed, getPreset, nameExists,
@@ -278,8 +279,7 @@ function confirmDelete() {
 const goalBpm = ref(null)
 const goalMinutes = ref(10)
 const goalSteps = ref(null)
-const songText = ref('')
-const songSeconds = computed(() => parseSongLength(songText.value))
+const songSeconds = ref(null) // one play of the song, in seconds
 const rampNote = ref('') // e.g. "4 steps × 2 plays (6m each) = 24m, you asked for 20m"
 
 const {
