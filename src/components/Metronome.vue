@@ -14,13 +14,11 @@
       />
       <MeterPicker v-model="meter" :active-beat="barBeat" class="mt-4"/>
 
-      <v-btn
-          class="mt-4"
-          color="primary"
-          @click="toggle"
-      >
-        {{ isRunning ? 'Stop' : 'Start' }}
-      </v-btn>
+      <div class="text-center mt-4">
+        <v-btn color="primary" @click="toggle">
+          {{ isRunning ? 'Stop' : 'Start' }}
+        </v-btn>
+      </div>
 
       <v-card class="mt-4" variant="outlined">
         <v-card-title class="text-h6">Session Timer</v-card-title>

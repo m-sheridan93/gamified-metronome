@@ -1,14 +1,15 @@
 <template>
-  <div>
+  <div class="meter-picker text-center">
     <div class="text-subtitle-2 mb-1">Time signature</div>
-    <v-chip-group :model-value="selected" mandatory selected-class="text-primary" @update:model-value="pick">
+    <v-chip-group :model-value="selected" mandatory column selected-class="text-primary"
+                  @update:model-value="pick">
       <v-chip v-for="q in QUICK_METERS" :key="meterLabel(q)" :value="meterLabel(q)" filter>
         {{ meterLabel(q) }}
       </v-chip>
       <v-chip value="custom" filter>Custom</v-chip>
     </v-chip-group>
 
-    <div v-if="selected === 'custom'" class="d-flex align-center mt-2" style="gap: 12px;">
+    <div v-if="selected === 'custom'" class="d-flex align-center justify-center mt-2" style="gap: 12px;">
       <v-select :model-value="modelValue.beats" :items="BEAT_COUNTS" label="Beats" density="compact"
                 hide-details style="max-width: 110px;" @update:model-value="update({beats: $event})"/>
       <span class="text-h6">/</span>
@@ -16,9 +17,11 @@
                 hide-details style="max-width: 110px;" @update:model-value="update({unit: $event})"/>
     </div>
 
-    <v-switch :model-value="modelValue.accentFirst" label="Accent first beat" color="primary"
-              density="compact" hide-details class="mt-2"
-              @update:model-value="update({accentFirst: !!$event})"/>
+    <div class="d-flex justify-center mt-2">
+      <v-switch :model-value="modelValue.accentFirst" label="Accent first beat" color="primary"
+                density="compact" hide-details class="flex-grow-0"
+                @update:model-value="update({accentFirst: !!$event})"/>
+    </div>
 
     <div class="text-subtitle-2 mt-3 mb-1">Subdivision</div>
     <v-chip-group :model-value="modelValue.subdivision" mandatory column selected-class="text-primary"
@@ -68,3 +71,10 @@ function update(changes) {
   emit('update:modelValue', {...props.modelValue, ...changes})
 }
 </script>
+
+<style scoped>
+/* Centre the chip rows (Vuetify left-aligns them). */
+.meter-picker :deep(.v-slide-group__content) {
+  justify-content: center;
+}
+</style>
