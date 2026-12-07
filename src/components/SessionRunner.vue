@@ -16,6 +16,8 @@
           </div>
           <div class="text-h4 mb-3" :class="{'text-disabled': isPaused}">{{ formattedTime }}</div>
           <v-progress-linear :model-value="blockProgress" color="secondary" height="8" rounded class="mb-4"/>
+          <TempoStaircase :steps="blocks" :active-index="currentIndex" :progress="blockProgress / 100"
+                          class="mb-4"/>
         </div>
         <div class="text-center">
           <v-btn color="error" variant="outlined" class="mr-2" @click="stop">Stop</v-btn>
@@ -91,6 +93,19 @@
         </div>
         <v-divider class="mb-4"/>
 
+        <!-- With a song length, steps can be counted in whole plays of the song -->
+        <div v-if="planSongSeconds" class="d-flex align-center flex-wrap mb-3" style="gap: 8px 12px;">
+          <span class="text-subtitle-2">Count steps in</span>
+          <v-btn-toggle :model-value="countIn" mandatory density="compact" color="primary" variant="outlined"
+                        divided @update:model-value="setCountIn">
+            <v-btn value="minutes">Minutes</v-btn>
+            <v-btn value="plays">Plays</v-btn>
+          </v-btn-toggle>
+          <span v-if="countIn === 'plays'" class="text-caption text-medium-emphasis">
+            of a {{ formatClock(planSongSeconds).replace(/^0/, '') }} song
+          </span>
+        </div>
+
         <div
             v-for="(row, i) in rows"
             :key="i"
@@ -99,7 +114,10 @@
         >
           <v-text-field v-model.number="row.bpm" label="BPM" type="number" :min="MIN_BPM" :max="MAX_BPM"
                         density="compact" hide-details style="max-width: 90px;"/>
-          <v-text-field v-model.number="row.minutes" label="Min" type="number" min="0" step="0.5"
+          <v-text-field v-if="row.songSeconds" :model-value="rowPlays(row)" label="Plays" type="number" min="1"
+                        step="1" density="compact" hide-details style="max-width: 90px;"
+                        @update:model-value="setRowPlays(row, $event)"/>
+          <v-text-field v-else v-model.number="row.minutes" label="Min" type="number" min="0" step="0.5"
                         density="compact" hide-details style="max-width: 90px;"/>
           <v-text-field v-model="row.label" label="Label" placeholder="e.g. Slow"
                         density="compact" hide-details/>
@@ -110,6 +128,8 @@
         <v-btn variant="outlined" size="small" class="mb-4" @click="addRow">
           <v-icon start>mdi-plus</v-icon> Add block
         </v-btn>
+
+        <TempoStaircase :steps="previewSteps" class="mb-4"/>
 
         <div class="text-center">
           <v-btn color="primary" :disabled="rows.length === 0" @click="startSession">
@@ -164,10 +184,11 @@
 </template>
 
 <script setup>
-import {ref, computed, watch} from 'vue'
+import {ref, computed, watch, toRaw} from 'vue'
 import {useSessionRunner} from '../composables/useSessionRunner'
 import MeterPicker from './MeterPicker.vue'
 import BeatDots from './BeatDots.vue'
+import TempoStaircase from './TempoStaircase.vue'
 import {usePresets, sameBlocks, suggestName, presetMeter, DEFAULT_SELECTION} from '../composables/usePresets'
 import {DEFAULT_METER, cleanMeter, sameMeter, meterLabel} from '../lib/meter'
 import {MIN_BPM, MAX_BPM} from '../composables/useMetronome'
@@ -268,12 +289,74 @@ const {
 } = useSessionRunner([])
 
 function addRow() {
-  rows.value.push({bpm: 100, minutes: 2, label: ''})
+  // In plays mode a new step is one play of the song; otherwise two minutes.
+  const len = countIn.value === 'plays' ? planSongSeconds.value : null
+  rows.value.push(len
+      ? {bpm: 100, minutes: len / 60, label: '', songSeconds: len}
+      : {bpm: 100, minutes: 2, label: ''})
 }
+
+// Counting steps in whole plays of a song. The song length comes from the field above,
+// or from steps that were generated with one. Every step carries it in plays mode.
+const planSongSeconds = computed(() => songSeconds.value
+    || rows.value.find((r) => r.songSeconds)?.songSeconds
+    || null)
+const countIn = computed(() => (rows.value.length && rows.value.every((r) => r.songSeconds)
+    ? 'plays'
+    : 'minutes'))
+
+function rowPlays(row) {
+  return Math.max(1, Math.round((Number(row.minutes) * 60) / row.songSeconds))
+}
+
+function setRowPlays(row, value) {
+  const plays = Math.max(1, Math.round(Number(value)) || 1)
+  row.minutes = (plays * row.songSeconds) / 60
+}
+
+// Switching keeps each step about as long as it was: minutes round to whole plays, and
+// plays turn back into minutes (to a tenth).
+function setCountIn(mode) {
+  const len = planSongSeconds.value
+  if (mode === 'plays' && len) {
+    for (const row of rows.value) {
+      row.songSeconds = len
+      row.minutes = (Math.max(1, Math.round((Number(row.minutes) * 60) / len)) * len) / 60
+    }
+  } else if (mode === 'minutes') {
+    for (const row of rows.value) {
+      delete row.songSeconds
+      row.minutes = Math.round(Number(row.minutes) * 10) / 10
+    }
+  }
+}
+
+// A new song length re-fits the steps, keeping how many plays each one is.
+watch(songSeconds, (len) => {
+  if (!len || countIn.value !== 'plays') return
+  for (const row of rows.value) {
+    const plays = rowPlays(row)
+    row.songSeconds = len
+    row.minutes = (plays * len) / 60
+  }
+})
+
+// The plan as the staircase preview draws it.
+const previewSteps = computed(() => rows.value.map((r) => ({
+  bpm: Number(r.bpm),
+  seconds: Math.round(Number(r.minutes) * 60),
+})))
 
 function removeRow(i) {
   rows.value.splice(i, 1)
 }
+
+// The note describes the plan as generated, so it goes once the plan is edited.
+let generatedRows = null
+watch(rows, (now) => {
+  if (toRaw(now) !== generatedRows) rampNote.value = ''
+  generatedRows = null
+}, {deep: true})
 
 function autoBuild() {
   const steps = Math.round(Number(goalSteps.value)) || null
@@ -283,6 +366,7 @@ function autoBuild() {
     songSeconds: song,
   })
   rows.value = built
+  generatedRows = built
 
   // With a song, explain the rounding to whole plays (the total can differ from the ask).
   rampNote.value = ''
