@@ -2,13 +2,14 @@ import { computed } from 'vue'
 import { state, persistNow } from './useProgress'
 import { newId } from '../lib/ids'
 import { bpmRange } from '../lib/format'
+import { cleanMeter } from '../lib/meter'
 
 /**
  * Saved session plans ("presets"), e.g. "Master of Puppets solo, 10 min".
  *
  * Presets store blocks in the editor's units ({ bpm, minutes, label }) so they load
- * straight into the Session editor. Each has a stable id and timestamps so it can sync
- * to a backend later.
+ * straight into the Session editor, plus the plan's time signature (`meter`, see
+ * lib/meter.js). Each has a stable id and timestamps so it can sync to a backend later.
  */
 
 /** A clean, serialisable copy of editor rows. */
@@ -20,6 +21,11 @@ export function cleanBlocks(rows) {
     // Blocks sized to a song keep its length, so "Play X of N" survives saving.
     ...(r.songSeconds ? { songSeconds: Number(r.songSeconds) } : {}),
   }))
+}
+
+/** A preset's time signature; presets saved before time signatures existed are 4/4. */
+export function presetMeter(preset) {
+  return cleanMeter(preset?.meter)
 }
 
 /** True if two block lists describe the same plan. */
@@ -58,12 +64,13 @@ export function usePresets() {
     return best
   })
 
-  /** Save rows under a name. Saving to an existing name updates that preset. */
-  function savePreset(name, rows) {
+  /** Save rows and a time signature under a name. Saving to an existing name updates it. */
+  function savePreset(name, rows, meter) {
     const now = new Date().toISOString()
     const existing = findByName(name)
     if (existing) {
       existing.blocks = cleanBlocks(rows)
+      existing.meter = cleanMeter(meter)
       existing.updatedAt = now
       existing.lastUsedAt = now
       persistNow()
@@ -73,6 +80,7 @@ export function usePresets() {
       id: newId(),
       name: name.trim(),
       blocks: cleanBlocks(rows),
+      meter: cleanMeter(meter),
       createdAt: now,
       updatedAt: now,
       lastUsedAt: now,

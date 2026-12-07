@@ -68,10 +68,12 @@ Each in an **outline** (inactive) and **filled** (active tab) version.
 
 ## 4. Metronome visuals
 
-- [ ] **Beat dot** in four states: off, normal beat, accented beat, silent beat. The
-  last two are needed for time signatures and accents.
-- [ ] **Bar position**: how a row of dots shows where you are in the bar (e.g. 3/4 vs
-  7/8). A layout sketch is enough; the app draws it.
+- [ ] **Beat dot** in three states: normal beat, accented beat, and the beat playing
+  now. The app currently draws plain CSS circles for these (`BeatDots.vue`); a designed
+  version can replace them.
+- [ ] **Subdivision icons**: crotchet, quavers, triplets, semiquavers, swing. Text
+  labels for now.
+- [x] **Bar position**: a row of numbered dots, one per beat, with the current one lit.
 - [ ] **Tempo staircase preview**: a sketch of how a plan's steps should look before you
   start (a layout idea, not a fixed image, since it's drawn from the data).
 

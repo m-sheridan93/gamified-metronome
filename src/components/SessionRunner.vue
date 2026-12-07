@@ -6,10 +6,11 @@
       <template v-if="isActive">
         <div class="text-center">
           <div class="text-overline">
-            Block {{ currentIndex + 1 }} / {{ blocks.length }}<span v-if="isPaused"> · Paused</span>
+            Block {{ currentIndex + 1 }} / {{ blocks.length }} · {{ meterLabel(runnerMeter) }}<span v-if="isPaused"> · Paused</span>
           </div>
           <div class="text-h6">{{ currentBlock?.label }}</div>
           <div class="text-h2 my-2">{{ bpm }} <span class="text-h6">bpm</span></div>
+          <BeatDots :meter="runnerMeter" :active-beat="barBeat" class="mb-3"/>
           <div v-if="playInfo" class="text-subtitle-1 mb-1">
             Play {{ playInfo.current }} of {{ playInfo.total }}
           </div>
@@ -58,6 +59,9 @@
         <div class="text-caption text-medium-emphasis mt-1 mb-3" style="min-height: 1.25em;">
           <span v-if="isEdited">Edited, not saved yet</span>
         </div>
+
+        <MeterPicker v-model="planMeter" class="mb-4"/>
+        <v-divider class="mb-4"/>
 
         <div class="text-caption text-medium-emphasis mb-3">
           Each block is a tempo (BPM) held for some minutes. The label is an optional
@@ -162,7 +166,10 @@
 <script setup>
 import {ref, computed, watch} from 'vue'
 import {useSessionRunner} from '../composables/useSessionRunner'
-import {usePresets, sameBlocks, suggestName, DEFAULT_SELECTION} from '../composables/usePresets'
+import MeterPicker from './MeterPicker.vue'
+import BeatDots from './BeatDots.vue'
+import {usePresets, sameBlocks, suggestName, presetMeter, DEFAULT_SELECTION} from '../composables/usePresets'
+import {DEFAULT_METER, cleanMeter, sameMeter, meterLabel} from '../lib/meter'
 import {MIN_BPM, MAX_BPM} from '../composables/useMetronome'
 import {MIN_LOGGED_SECONDS} from '../composables/useSessionLog'
 import {formatClock, formatDuration, plural} from '../lib/format'
@@ -194,18 +201,27 @@ function blocksFor(id) {
   return id === DEFAULT_SELECTION ? DEFAULT_ROWS : (getPreset(id)?.blocks ?? DEFAULT_ROWS)
 }
 
+// One time signature per plan; the default plan is 4/4.
+function meterFor(id) {
+  return id === DEFAULT_SELECTION ? cleanMeter(DEFAULT_METER) : presetMeter(getPreset(id))
+}
+
 // Open on whatever was last selected (a preset or the default plan).
 const selectedPresetId = ref(openSelection.value)
 const rows = ref(copyBlocks(blocksFor(selectedPresetId.value)))
+const planMeter = ref(meterFor(selectedPresetId.value))
 
 // The selected saved preset, or null when the default plan is selected.
 const selectedPreset = computed(() => getPreset(selectedPresetId.value))
-const isEdited = computed(() => !!selectedPreset.value && !sameBlocks(rows.value, selectedPreset.value.blocks))
+const isEdited = computed(() => !!selectedPreset.value && (
+    !sameBlocks(rows.value, selectedPreset.value.blocks)
+    || !sameMeter(planMeter.value, presetMeter(selectedPreset.value))))
 
 function loadPreset(id) {
   const target = id ?? DEFAULT_SELECTION
   selectedPresetId.value = target
   rows.value = copyBlocks(blocksFor(target))
+  planMeter.value = meterFor(target)
   rememberSelection(target)
   rampNote.value = ''
 }
@@ -222,7 +238,7 @@ function openSaveDialog() {
 
 function confirmSave() {
   if (!saveName.value.trim()) return
-  const p = savePreset(saveName.value, rows.value)
+  const p = savePreset(saveName.value, rows.value, planMeter.value)
   selectedPresetId.value = p.id
   rememberSelection(p.id)
   saveDialog.value = false
@@ -247,6 +263,7 @@ const rampNote = ref('') // e.g. "4 steps × 2 plays (6m each) = 24m, you asked 
 
 const {
   blocks, isActive, isPaused, currentIndex, secondsLeft, elapsedSeconds, currentBlock, bpm,
+  meter: runnerMeter, barBeat,
   start, stop, skip, pause, resume,
 } = useSessionRunner([])
 
@@ -287,6 +304,7 @@ function startSession() {
     label: r.label || `${r.bpm} bpm`,
     ...(r.songSeconds ? {songSeconds: r.songSeconds} : {}),
   }))
+  runnerMeter.value = cleanMeter(planMeter.value)
   start()
 }
 
