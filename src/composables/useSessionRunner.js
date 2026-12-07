@@ -3,6 +3,7 @@ import { useMetronome } from './useMetronome'
 import { useProgress } from './useProgress'
 import { beginSession } from './useSessionLog'
 import { meterLabel } from '../lib/meter'
+import { keepAwakeWhile } from '../lib/keepAwake'
 
 /**
  * Stepped-tempo session runner.
@@ -133,6 +134,9 @@ export function useSessionRunner(initialBlocks = []) {
     watch(metronome.isRunning, (running) => {
         if (!running && isActive.value && !isPaused.value) stop()
     })
+
+    // Keep the screen on for the whole session, paused or not, so the timer stays visible.
+    keepAwakeWhile(isActive, 'session')
 
     onScopeDispose(stop) // clean up if the component unmounts mid-session
 

@@ -53,9 +53,9 @@ This is a one-time hump (provisioning, signing, first submission), not ongoing w
   it's a fallback if a file can't be read. The web build still uses `localStorage`.
 - **Lifecycle**: `@capacitor/app` for pause/resume (useful for session timing and any
   future idle logic).
-- **Metronome audio**: decide **keep-screen-awake vs true background audio**: a
-  metronome ideally keeps ticking with the screen locked, which needs the iOS audio
-  background mode; keep-awake is the simpler MVP. (Carried over from the archived
+- **Metronome audio**: keep-awake is done (below). True background audio, so the
+  metronome keeps ticking with the screen locked, would need the iOS audio background
+  mode; revisit if keep-awake isn't enough. (Carried over from the archived
   `archive/01-platform-setup.md`.)
 - **Mobile UX**: safe-area insets (notches), touch-target sizes, and verifying the audio
   engine's timing holds up in a real device WebView (test at high BPM for several minutes).
@@ -143,7 +143,11 @@ second or two.
 - **Status bar follows the app's light / dark choice**: the time and battery text follows
   the phone's mode, so with the in-app switch set opposite to the phone it can be hard to
   read. Fix with the official `@capacitor/status-bar` plugin (`setStyle` on each change).
-- **Keep the screen awake** during practice (keep-awake plugin).
+- ~~Keep the screen awake~~ Done: while the metronome plays or a session is in progress
+  (paused included), the screen doesn't lock. `src/lib/keepAwake.js` calls a small
+  plugin written in the app itself (`ios/App/App/MainViewController.swift`, which turns
+  off iOS's idle timer), and uses the Screen Wake Lock API in browsers. App-specific
+  native code goes in `MainViewController.swift`, registered in `capacitorDidLoad()`.
 - ~~Native storage adapter~~ Done: saves go to files on the device, and existing
   `localStorage` data moves across on first launch (see "What changes in the app").
 - ~~App icon~~ Done (v1): the author's own design; source and export in `design/`.
