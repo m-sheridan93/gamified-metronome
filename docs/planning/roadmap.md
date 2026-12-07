@@ -55,6 +55,11 @@ item reaches "Next".
   2 per beat, triplets, 4 per beat, or swing. One setting per session plan, saved with
   presets. Possible follow-ups: per-beat accents (built, then left out for simplicity),
   a time signature per step, 2/2 and x/16.
+- ~~Tap tempo and +/- buttons~~ Done. - and + step by 1 (hold to keep going), the BPM
+  number can be typed (applied on Enter or tapping away), and Tap sets the tempo from the
+  average of recent taps.
+- **Data export / import**: download the save data as a file and load it back, as a
+  backup before accounts exist.
 - **Badges / medals / rewards**: plan now, but needs **human-designed art** (no AI
   visuals), so hold the visual polish until assets exist. Logic can use `mdi` placeholders.
 - **Practice tips / guided templates**: curated, science-backed guidance shown during
