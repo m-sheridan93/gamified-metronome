@@ -2,11 +2,13 @@ import { ref, computed, watch, onScopeDispose } from 'vue'
 import { useMetronome } from './useMetronome'
 import { useProgress } from './useProgress'
 import { beginSession } from './useSessionLog'
+import { meterLabel } from '../lib/meter'
 
 /**
  * Stepped-tempo session runner.
- * A "session" is an ordered list of blocks: { bpm, seconds, label }.
- * Plays each block on the metronome, counts it down, then advances.
+ * A "session" is an ordered list of blocks: { bpm, seconds, label }, played in one
+ * time signature (`meter`, set before start). Plays each block on the metronome,
+ * counts it down, then advances.
  */
 export function useSessionRunner(initialBlocks = []) {
     // The runner drives its OWN metronome engine instance.
@@ -65,6 +67,7 @@ export function useSessionRunner(initialBlocks = []) {
             blockCount: blocks.value.length,
             bpmLow: Math.min(...bpms),
             bpmHigh: Math.max(...bpms),
+            timeSignature: meterLabel(metronome.meter.value),
         })
         beginBlock(0)
         countdownId = setInterval(tick, 1000)
@@ -135,6 +138,8 @@ export function useSessionRunner(initialBlocks = []) {
     return {
         blocks, isActive, isPaused, currentIndex, secondsLeft, elapsedSeconds, currentBlock,
         bpm: metronome.bpm, // exposed for display
+        meter: metronome.meter, // the plan's time signature; set it before start()
+        barBeat: metronome.barBeat, // position in the bar, for the beat display
         start, stop, skip, pause, resume,
     }
 }
