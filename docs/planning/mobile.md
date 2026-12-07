@@ -137,9 +137,10 @@ second or two.
 - ~~Navigation~~ Done: bottom tab bar on phones.
 - ~~Silent switch~~ Done: the web audio session is set to `playback`
   (`navigator.audioSession`), so the metronome plays with the ring/silent switch on.
-- **Mix with other apps**: `playback` may still pause music from another app. To play
-  along to it, set `AVAudioSession` `.playback` with `.mixWithOthers` natively (a few
-  lines in `AppDelegate.swift`). Test on a device.
+- ~~Mix with other apps~~ Done: `MainViewController.swift` sets the audio session to
+  `.playback` with `.mixWithOthers` at launch, so the click plays with the silent switch
+  on and other apps' music keeps going. In the app, the metronome no longer sets the web
+  view's own audio session type (that would stop the music); Safari still uses it.
 - **Status bar follows the app's light / dark choice**: the time and battery text follows
   the phone's mode, so with the in-app switch set opposite to the phone it can be hard to
   read. Fix with the official `@capacitor/status-bar` plugin (`setStyle` on each change).

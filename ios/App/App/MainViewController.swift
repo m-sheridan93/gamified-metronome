@@ -1,10 +1,25 @@
 import UIKit
+import AVFoundation
 import Capacitor
 
-/// The app's web view: Capacitor's own, plus the plugins written for this app.
+/// The app's web view: Capacitor's own, plus the plugins and native settings this app
+/// needs.
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(KeepAwakePlugin())
+        configureAudioSession()
+    }
+
+    /// Play like a music app, so the click is heard with the silent switch on, but
+    /// alongside other apps' audio instead of stopping it, so you can play along to a
+    /// track. The web view's own audio session setting can't ask for both, so the
+    /// metronome leaves it alone in the app (see ensureContext in useMetronome.js).
+    private func configureAudioSession() {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        } catch {
+            CAPLog.print("Could not set the audio session: \(error)")
+        }
     }
 }
 

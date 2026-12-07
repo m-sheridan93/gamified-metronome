@@ -1,4 +1,5 @@
 import { ref, watch, onScopeDispose } from 'vue'
+import { Capacitor } from '@capacitor/core'
 import { DEFAULT_METER, cleanMeter, subdivisionPulses } from '../lib/meter'
 
 export const MIN_BPM = 20
@@ -69,10 +70,13 @@ export function useMetronome() {
   }
 
   function ensureContext() {
-    // iOS treats web audio as ambient sound by default, so the ring/silent switch mutes
-    // it. 'playback' (Audio Session API, Safari and iOS web views 16.4+) makes it behave
-    // like a music app instead: audible with the switch on. No-op where unsupported.
-    if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+    // iOS mutes web audio with the ring/silent switch by default. In Safari, 'playback'
+    // (Audio Session API, iOS 16.4+) makes it behave like a music app: audible with the
+    // switch on. The iOS app sets this natively instead, with mixing on so other apps'
+    // music keeps playing (MainViewController.swift); setting it here would override
+    // that and stop the music. No-op where unsupported.
+    if (!Capacitor.isNativePlatform() && navigator.audioSession
+        && navigator.audioSession.type !== 'playback') {
       try {
         navigator.audioSession.type = 'playback'
       } catch {
