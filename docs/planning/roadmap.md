@@ -58,8 +58,7 @@ item reaches "Next".
 - ~~Tap tempo and +/- buttons~~ Done. - and + step by 1 (hold to keep going), the BPM
   number can be typed (applied on Enter or tapping away), and Tap sets the tempo from the
   average of recent taps.
-- **Data export / import**: download the save data as a file and load it back, as a
-  backup before accounts exist.
+- ~~Data export / import~~ Skipped: accounts and sync will cover backup.
 - **Badges / medals / rewards**: plan now, but needs **human-designed art** (no AI
   visuals), so hold the visual polish until assets exist. Logic can use `mdi` placeholders.
 - **Practice tips / guided templates**: curated, science-backed guidance shown during
@@ -107,8 +106,8 @@ Android, no new language.
   `npm run ios` builds, syncs, and opens it in Xcode.
 - ~~Run on the author's iPhone~~ Done: free Apple ID, steps in `mobile.md`.
 - **Mobile polish**: (status-bar colour, bottom tab bar, playing with the silent switch
-  on, the app icon, native storage, keeping the screen awake, and playing alongside other
-  apps' audio done) a launch screen. Details in `mobile.md`.
+  on, the app icon, native storage, keeping the screen awake, playing alongside other
+  apps' audio, and the launch screen done). Details in `mobile.md`.
 - **Android**: not started (Android Studio, then `cap add android`).
 
 ## Investigations (research before planning)

@@ -154,7 +154,11 @@ second or two.
 - ~~App icon~~ Done (v1): the author's own design; source and export in `design/`.
   Replace `design/icon-1024.png` and copy it over
   `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` to update it.
-- **Launch screen**: still Capacitor's placeholder. The mark centred on Forest Green.
+- ~~Launch screen~~ Done: the app icon centred on Forest Green (the icon's own
+  background, so only the mark shows), drawn by `LaunchScreen.storyboard` from the
+  `LaunchLogo` image. `MainViewController` keeps a copy of it over the web view until the
+  web app has drawn (`LaunchPlugin.hide`, called from `main.js`), so there's no blank
+  page in between. To change the logo, replace `LaunchLogo.imageset/launch-logo.png`.
 
 ## Sequencing
 

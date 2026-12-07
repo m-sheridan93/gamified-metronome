@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import './style.css'
 import App from './App.vue'
 import { createVuetify } from 'vuetify'
@@ -55,6 +55,13 @@ async function start() {
     await initProgress()
     vuetify.theme.change(savedAppearance()) // the saved light / dark choice, before first paint
     createApp(App).use(vuetify).mount('#app')
+    // In the app, a copy of the launch screen covers the web view until now; remove it
+    // once the first screen has actually been drawn (MainViewController.swift).
+    if (Capacitor.isNativePlatform()) {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            registerPlugin('Launch').hide().catch(() => {})
+        }))
+    }
 }
 
 start()
