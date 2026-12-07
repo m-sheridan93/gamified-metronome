@@ -12,12 +12,7 @@
           :soundType="soundType"
           @update:soundType="soundType = $event"
       />
-      <div class="beat-indicator mt-4">
-        <div
-            class="beat-dot"
-            :class="{ 'beat-dot--pulse': isPulsing, 'beat-dot--idle': !isRunning }"
-        ></div>
-      </div>
+      <MeterPicker v-model="meter" :active-beat="barBeat" class="mt-4"/>
 
       <v-btn
           class="mt-4"
@@ -56,27 +51,27 @@
 </template>
 
 <script setup>
-import {ref, watch, onUnmounted} from 'vue'
+import {watch, onUnmounted} from 'vue'
 import MetronomeControls from './MetronomeControls.vue'
+import MeterPicker from './MeterPicker.vue'
 import {useMetronome} from '../composables/useMetronome'
-import {useProgress} from '../composables/useProgress'
+import {useProgress, state, persistNow} from '../composables/useProgress'
 import {beginSession} from '../composables/useSessionLog'
+import {cleanMeter, meterLabel} from '../lib/meter'
 
 // Audio engine (single AudioContext + look-ahead scheduler).
-const {bpm, volume, soundType, isRunning, toggle, onBeat} = useMetronome()
+const {bpm, meter, volume, soundType, isRunning, toggle, barBeat} = useMetronome()
+
+// Remember the time signature and accents between launches.
+meter.value = cleanMeter(state.settings.metronomeMeter)
+watch(meter, (m) => {
+  state.settings.metronomeMeter = m
+  persistNow()
+})
 
 // Session time tracking (shared, persisted). Points logic still runs under the
 // hood in useProgress; we just no longer surface the points UI here.
 const {formattedTime, tick, startSession, resetSession} = useProgress()
-
-// Visual beat indicator: pulse the dot on each beat, synced to the audio clock.
-const isPulsing = ref(false)
-let pulseTimeout = null
-const stopBeatListener = onBeat(() => {
-  isPulsing.value = true
-  clearTimeout(pulseTimeout)
-  pulseTimeout = setTimeout(() => { isPulsing.value = false }, 120)
-})
 
 // Feed practice time to the progress store while the metronome runs, and log each
 // start/stop as a free practice session. The audio itself is handled by useMetronome.
@@ -98,41 +93,17 @@ watch(isRunning, (running) => {
       clearInterval(timerIntervalId)
       timerIntervalId = null
     }
-    practiceLog?.end({bpm: bpm.value})
+    practiceLog?.end(logDetails())
     practiceLog = null
   }
 })
 
+function logDetails() {
+  return {bpm: bpm.value, timeSignature: meterLabel(meter.value)}
+}
+
 onUnmounted(() => {
-  stopBeatListener()
-  clearTimeout(pulseTimeout)
   if (timerIntervalId) clearInterval(timerIntervalId)
-  practiceLog?.end({bpm: bpm.value})
+  practiceLog?.end(logDetails())
 })
 </script>
-
-<style scoped>
-.beat-indicator {
-  display: flex;
-  justify-content: center;
-}
-
-.beat-dot {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background-color: rgb(var(--v-theme-primary));
-  opacity: 0.35;
-  transform: scale(1);
-  transition: transform 110ms ease-out, opacity 110ms ease-out;
-}
-
-.beat-dot--pulse {
-  opacity: 1;
-  transform: scale(1.5);
-}
-
-.beat-dot--idle {
-  opacity: 0.2;
-}
-</style>
