@@ -10,7 +10,7 @@
           </div>
           <div class="text-h6">{{ currentBlock?.label }}</div>
           <div class="text-h2 my-2">{{ bpm }} <span class="text-h6">bpm</span></div>
-          <BeatDots :meter="runnerMeter" :active-beat="barBeat" :editable="false" class="mb-3"/>
+          <BeatDots :meter="runnerMeter" :active-beat="barBeat" class="mb-3"/>
           <div v-if="playInfo" class="text-subtitle-1 mb-1">
             Play {{ playInfo.current }} of {{ playInfo.total }}
           </div>

@@ -62,7 +62,7 @@ import {cleanMeter, meterLabel} from '../lib/meter'
 // Audio engine (single AudioContext + look-ahead scheduler).
 const {bpm, meter, volume, soundType, isRunning, toggle, barBeat} = useMetronome()
 
-// Remember the time signature and accents between launches.
+// Remember the time signature, accent and subdivision between launches.
 meter.value = cleanMeter(state.settings.metronomeMeter)
 watch(meter, (m) => {
   state.settings.metronomeMeter = m
@@ -99,7 +99,7 @@ watch(isRunning, (running) => {
 })
 
 function logDetails() {
-  return {bpm: bpm.value, timeSignature: meterLabel(meter.value)}
+  return {bpm: bpm.value, timeSignature: meterLabel(meter.value), subdivision: meter.value.subdivision}
 }
 
 onUnmounted(() => {

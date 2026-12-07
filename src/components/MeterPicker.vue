@@ -10,17 +10,25 @@
 
     <div v-if="selected === 'custom'" class="d-flex align-center mt-2" style="gap: 12px;">
       <v-select :model-value="modelValue.beats" :items="BEAT_COUNTS" label="Beats" density="compact"
-                hide-details style="max-width: 110px;" @update:model-value="setMeter($event, modelValue.unit)"/>
+                hide-details style="max-width: 110px;" @update:model-value="update({beats: $event})"/>
       <span class="text-h6">/</span>
       <v-select :model-value="modelValue.unit" :items="BEAT_UNITS" label="Note" density="compact"
-                hide-details style="max-width: 110px;" @update:model-value="setMeter(modelValue.beats, $event)"/>
+                hide-details style="max-width: 110px;" @update:model-value="update({unit: $event})"/>
     </div>
 
-    <BeatDots class="mt-4" :meter="modelValue" :active-beat="activeBeat" :editable="editable"
-              @update:meter="emit('update:modelValue', $event)"/>
-    <div v-if="editable" class="text-caption text-medium-emphasis text-center mt-2">
-      Tap a beat to change it: accent, normal, or silent.
-    </div>
+    <v-switch :model-value="modelValue.accentFirst" label="Accent first beat" color="primary"
+              density="compact" hide-details class="mt-2"
+              @update:model-value="update({accentFirst: !!$event})"/>
+
+    <div class="text-subtitle-2 mt-3 mb-1">Subdivision</div>
+    <v-chip-group :model-value="modelValue.subdivision" mandatory column selected-class="text-primary"
+                  @update:model-value="update({subdivision: $event})">
+      <v-chip v-for="s in SUBDIVISIONS" :key="s.value" :value="s.value" filter>
+        {{ s.names[modelValue.unit] }}
+      </v-chip>
+    </v-chip-group>
+
+    <BeatDots class="mt-4" :meter="modelValue" :active-beat="activeBeat"/>
   </div>
 </template>
 
@@ -28,13 +36,12 @@
 import {ref, computed} from 'vue'
 import BeatDots from './BeatDots.vue'
 import {
-  QUICK_METERS, BEAT_UNITS, MIN_BEATS, MAX_BEATS, makeMeter, meterLabel, isQuickMeter,
+  QUICK_METERS, SUBDIVISIONS, BEAT_UNITS, MIN_BEATS, MAX_BEATS, meterLabel, isQuickMeter,
 } from '../lib/meter'
 
 const props = defineProps({
   modelValue: {type: Object, required: true}, // a meter, see lib/meter.js
   activeBeat: {type: Number, default: -1},
-  editable: {type: Boolean, default: true},
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -53,11 +60,11 @@ function pick(value) {
   }
   customOpen.value = false
   const q = QUICK_METERS.find((m) => meterLabel(m) === value)
-  if (q) setMeter(q.beats, q.unit)
+  if (q) update({beats: q.beats, unit: q.unit})
 }
 
-// A new time signature starts from its default accents.
-function setMeter(beats, unit) {
-  emit('update:modelValue', makeMeter(beats, unit))
+// Changing one setting keeps the others.
+function update(changes) {
+  emit('update:modelValue', {...props.modelValue, ...changes})
 }
 </script>
