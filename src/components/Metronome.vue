@@ -56,9 +56,13 @@ import {useMetronome} from '../composables/useMetronome'
 import {useProgress, state, persistNow} from '../composables/useProgress'
 import {beginSession} from '../composables/useSessionLog'
 import {cleanMeter, meterLabel} from '../lib/meter'
+import {keepAwakeWhile} from '../lib/keepAwake'
 
 // Audio engine (single AudioContext + look-ahead scheduler).
 const {bpm, meter, volume, soundType, isRunning, toggle, barBeat} = useMetronome()
+
+// Keep the screen on while the metronome plays.
+keepAwakeWhile(isRunning, 'metronome')
 
 // Remember the time signature, accent and subdivision between launches.
 meter.value = cleanMeter(state.settings.metronomeMeter)
