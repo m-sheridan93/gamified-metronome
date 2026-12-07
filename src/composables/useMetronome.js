@@ -1,4 +1,5 @@
 import { ref, watch, onScopeDispose } from 'vue'
+import { ACCENT, SILENT, DEFAULT_METER, cleanMeter } from '../lib/meter'
 
 export const MIN_BPM = 20
 export const MAX_BPM = 300
@@ -7,6 +8,12 @@ export const MAX_BPM = 300
 // so the level picked on the Metronome tab also applies to sessions.
 const volume = ref(1)
 const soundType = ref('Tick')
+
+// Accented beats are higher and louder than normal ones (silent beats don't sound).
+// Normal clicks sit a little below the volume setting so an accent can stand out.
+const CLICK_HZ = 1000
+const ACCENT_HZ = 1500
+const NORMAL_GAIN = 0.7
 
 // Only one engine sounds at a time: starting one stops whichever was running, so the
 // two tabs never click over each other or count the same practice time twice.
@@ -26,14 +33,17 @@ export function useMetronome() {
   const SCHEDULE_AHEAD = 0.1   // how far ahead (seconds) we schedule audio
 
   const bpm = ref(100)
+  const meter = ref(cleanMeter(DEFAULT_METER)) // time signature and per-beat accents
   const isRunning = ref(false)
   const currentBeat = ref(0)   // index of the most recently sounded beat
+  const barBeat = ref(-1)      // position in the bar of that beat (0 = beat 1), -1 when stopped
 
   let ctx = null
   let schedulerId = null
   let rafId = null
   let nextNoteTime = 0         // audio-clock time of the next beat
   let beatCounter = 0
+  let barPos = 0               // position in the bar of the next beat to schedule
   const notesInQueue = []      // scheduled beats awaiting their moment (for visuals)
   const beatCallbacks = new Set()
 
@@ -41,6 +51,12 @@ export function useMetronome() {
   watch(bpm, (v) => {
     const clamped = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(v || 0)))
     if (clamped !== v) bpm.value = clamped
+  })
+
+  // A new time signature starts a fresh bar on the next beat, instead of landing
+  // part-way through one.
+  watch(() => [meter.value.beats, meter.value.unit], () => {
+    barPos = 0
   })
 
   /** Register a callback fired once per beat (arg: beat index). Returns an unsubscribe fn. */
@@ -67,16 +83,17 @@ export function useMetronome() {
   }
 
   /**
-   * Play a sine tone at an audio-clock time. `shape(gainParam, level)` adds any
-   * envelope after the initial level is set; returns the tone's duration in seconds.
+   * Play a sine tone at an audio-clock time, at `loudness` times the volume setting.
+   * `shape(gainParam, level)` adds any envelope after the initial level is set and
+   * returns the tone's duration in seconds.
    */
-  function tone(frequency, time, shape) {
+  function tone(frequency, time, shape, loudness = 1) {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = 'sine'
     osc.frequency.value = frequency
     // exponentialRampToValueAtTime cannot touch 0, so floor the level.
-    const level = Math.max(volume.value, 0.0001)
+    const level = Math.max(volume.value * loudness, 0.0001)
     gain.gain.setValueAtTime(level, time)
     const duration = shape(gain.gain, level)
     osc.connect(gain)
@@ -85,16 +102,24 @@ export function useMetronome() {
     osc.stop(time + duration)
   }
 
-  /** Synthesise one click at a precise audio-clock time. */
+  /** Synthesise one click at a precise audio-clock time, as its beat's accent says. */
   function scheduleClick(beatNumber, time) {
-    tone(1000, time, (g, level) => {
-      if (soundType.value !== 'Tick') return 0.05 // Beep: flat tone.
-      // Traditional click: quick attack then exponential decay.
-      g.exponentialRampToValueAtTime(level * 0.3, time + 0.02)
-      g.exponentialRampToValueAtTime(0.001, time + 0.07)
-      return 0.07
-    })
-    notesInQueue.push({ beat: beatNumber, time })
+    const { beats, accents } = meter.value
+    const pos = barPos % beats
+    barPos = (pos + 1) % beats
+    const level = accents[pos]
+    if (level !== SILENT) {
+      const accented = level === ACCENT
+      tone(accented ? ACCENT_HZ : CLICK_HZ, time, (g, peak) => {
+        if (soundType.value !== 'Tick') return 0.05 // Beep: flat tone.
+        // Traditional click: quick attack then exponential decay.
+        g.exponentialRampToValueAtTime(peak * 0.3, time + 0.02)
+        g.exponentialRampToValueAtTime(0.001, time + 0.07)
+        return 0.07
+      }, accented ? 1 : NORMAL_GAIN)
+    }
+    // Silent beats still count, so the beat display keeps its place in the bar.
+    notesInQueue.push({ beat: beatNumber, pos, time })
   }
 
   /** Schedule every beat that falls within the look-ahead window. */
@@ -117,6 +142,7 @@ export function useMetronome() {
     while (notesInQueue.length && notesInQueue[0].time <= now) {
       const note = notesInQueue.shift()
       currentBeat.value = note.beat
+      barBeat.value = note.pos
       beatCallbacks.forEach((cb) => cb(note.beat))
     }
     rafId = requestAnimationFrame(drawLoop)
@@ -128,7 +154,9 @@ export function useMetronome() {
     stopActiveEngine = stop
     ensureContext()
     beatCounter = 0
+    barPos = 0
     currentBeat.value = 0
+    barBeat.value = -1
     notesInQueue.length = 0
     nextNoteTime = ctx.currentTime + 0.05 // small offset so the first beat isn't clipped
     schedulerId = setInterval(scheduler, LOOKAHEAD_MS)
@@ -143,6 +171,7 @@ export function useMetronome() {
     cancelAnimationFrame(rafId)
     rafId = null
     notesInQueue.length = 0
+    barBeat.value = -1
     isRunning.value = false
     if (stopActiveEngine === stop) stopActiveEngine = null
   }
@@ -177,10 +206,12 @@ export function useMetronome() {
   return {
     // state
     bpm,
+    meter,
     volume,
     soundType,
     isRunning,
     currentBeat,
+    barBeat,
     // controls
     start,
     stop,
