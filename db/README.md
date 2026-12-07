@@ -33,5 +33,8 @@ add a new file instead.
 |---|---|---|
 | `001_initial_schema.sql` | profiles, sessions, presets, daily practice, with RLS on every table | 1 Dec 2026 |
 
+Not in the database yet: a preset's time signature (`meter` in the save blob). Add a
+`meter jsonb` column to `presets` in a new migration when sync is built.
+
 The project is `long-pond-81289983`, in AWS Frankfurt (`eu-central-1`), with Neon Auth and
 the Data API enabled.
