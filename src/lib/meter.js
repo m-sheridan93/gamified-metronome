@@ -1,18 +1,11 @@
 /**
- * Time signatures ("meters") and per-beat accents.
+ * How the metronome counts: time signature, accent and subdivision.
  *
- * A meter is { beats, unit, accents }: `beats` is the top number (1-16), `unit` the
- * bottom number (4 or 8), and `accents` holds one level per beat. BPM always counts the
- * bottom-number note, so 6/8 at 180 clicks 180 quavers a minute; the accents show how
- * the beats group.
+ * A meter is { beats, unit, accentFirst, subdivision }. `beats` is the top number
+ * (1-16) and `unit` the bottom number (4 or 8). BPM always counts the bottom-number note,
+ * so 6/8 at 180 clicks 180 quavers a minute. `accentFirst` makes beat 1 of each bar
+ * higher and louder. `subdivision` adds quiet clicks between the beats.
  */
-
-export const ACCENT = 'accent'
-export const NORMAL = 'normal'
-export const SILENT = 'silent'
-
-/** Tapping a beat steps through these, then back to the start. */
-export const BEAT_LEVELS = [ACCENT, NORMAL, SILENT]
 
 export const MIN_BEATS = 1
 export const MAX_BEATS = 16
@@ -27,17 +20,27 @@ export const QUICK_METERS = [
 ]
 
 /**
- * Starting accents: beat 1, plus the start of each group of three in compound time
- * (6/8, 9/8, 12/8, 15/8). Uneven meters such as 5/8 and 7/8 only get beat 1: how they
- * group (2+3, 3+2, ...) is up to the player.
+ * Subdivisions of one beat. `pulses` are where the clicks fall, as fractions of the
+ * beat: the first is the beat itself, the rest are the quiet in-between clicks.
+ * `names` are the note values for a crotchet beat and a quaver beat.
  */
-export function defaultAccents(beats, unit) {
-  const compound = unit === 8 && beats > 3 && beats % 3 === 0
-  return Array.from({ length: beats }, (_, i) => (i === 0 || (compound && i % 3 === 0) ? ACCENT : NORMAL))
+export const SUBDIVISIONS = [
+  { value: 'none', pulses: [0], names: { 4: 'None', 8: 'None' } },
+  { value: 'duplets', pulses: [0, 1 / 2], names: { 4: 'Quavers', 8: 'Semiquavers' } },
+  { value: 'triplets', pulses: [0, 1 / 3, 2 / 3], names: { 4: 'Triplets', 8: 'Triplets' } },
+  { value: 'quadruplets', pulses: [0, 1 / 4, 1 / 2, 3 / 4], names: { 4: 'Semiquavers', 8: 'Demisemiquavers' } },
+  // Crotchet-quaver triplet: the beat, then the third note of the triplet.
+  { value: 'swing', pulses: [0, 2 / 3], names: { 4: 'Swing', 8: 'Swing' } },
+]
+
+const SUBDIVISION_VALUES = SUBDIVISIONS.map((s) => s.value)
+
+export function subdivisionPulses(value) {
+  return (SUBDIVISIONS.find((s) => s.value === value) ?? SUBDIVISIONS[0]).pulses
 }
 
-export function makeMeter(beats, unit) {
-  return { beats, unit, accents: defaultAccents(beats, unit) }
+export function makeMeter(beats, unit, { accentFirst = true, subdivision = 'none' } = {}) {
+  return { beats, unit, accentFirst, subdivision }
 }
 
 export const DEFAULT_METER = Object.freeze(makeMeter(4, 4))
@@ -46,19 +49,11 @@ export const DEFAULT_METER = Object.freeze(makeMeter(4, 4))
 export function cleanMeter(m) {
   const beats = Math.round(Number(m?.beats))
   const unit = Number(m?.unit)
-  if (!(beats >= MIN_BEATS && beats <= MAX_BEATS) || !BEAT_UNITS.includes(unit)) {
-    return makeMeter(DEFAULT_METER.beats, DEFAULT_METER.unit)
-  }
-  const accents = Array.isArray(m.accents) && m.accents.length === beats
-      && m.accents.every((a) => BEAT_LEVELS.includes(a))
-    ? [...m.accents]
-    : defaultAccents(beats, unit)
-  return { beats, unit, accents }
-}
-
-/** The level after this one, for tapping a beat. */
-export function nextLevel(level) {
-  return BEAT_LEVELS[(BEAT_LEVELS.indexOf(level) + 1) % BEAT_LEVELS.length]
+  const valid = beats >= MIN_BEATS && beats <= MAX_BEATS && BEAT_UNITS.includes(unit)
+  return makeMeter(valid ? beats : DEFAULT_METER.beats, valid ? unit : DEFAULT_METER.unit, {
+    accentFirst: typeof m?.accentFirst === 'boolean' ? m.accentFirst : true,
+    subdivision: SUBDIVISION_VALUES.includes(m?.subdivision) ? m.subdivision : 'none',
+  })
 }
 
 export function meterLabel(m) {

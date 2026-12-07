@@ -1,5 +1,5 @@
 import { ref, watch, onScopeDispose } from 'vue'
-import { ACCENT, SILENT, DEFAULT_METER, cleanMeter } from '../lib/meter'
+import { DEFAULT_METER, cleanMeter, subdivisionPulses } from '../lib/meter'
 
 export const MIN_BPM = 20
 export const MAX_BPM = 300
@@ -9,11 +9,13 @@ export const MAX_BPM = 300
 const volume = ref(1)
 const soundType = ref('Tick')
 
-// Accented beats are higher and louder than normal ones (silent beats don't sound).
-// Normal clicks sit a little below the volume setting so an accent can stand out.
+// With "accent first beat" on, beat 1 is higher and louder, and the other beats sit a
+// little below the volume setting so the accent stands out. Subdivision clicks are the
+// same pitch as a beat but much quieter.
 const CLICK_HZ = 1000
 const ACCENT_HZ = 1500
-const NORMAL_GAIN = 0.7
+const BEAT_GAIN_WITH_ACCENT = 0.7
+const SUBDIVISION_GAIN = 0.25
 
 // Only one engine sounds at a time: starting one stops whichever was running, so the
 // two tabs never click over each other or count the same practice time twice.
@@ -33,7 +35,7 @@ export function useMetronome() {
   const SCHEDULE_AHEAD = 0.1   // how far ahead (seconds) we schedule audio
 
   const bpm = ref(100)
-  const meter = ref(cleanMeter(DEFAULT_METER)) // time signature and per-beat accents
+  const meter = ref(cleanMeter(DEFAULT_METER)) // time signature, accent, subdivision
   const isRunning = ref(false)
   const currentBeat = ref(0)   // index of the most recently sounded beat
   const barBeat = ref(-1)      // position in the bar of that beat (0 = beat 1), -1 when stopped
@@ -41,7 +43,8 @@ export function useMetronome() {
   let ctx = null
   let schedulerId = null
   let rafId = null
-  let nextNoteTime = 0         // audio-clock time of the next beat
+  let beatStartTime = 0        // audio-clock time of the beat being scheduled
+  let pulseIndex = 0           // next click within that beat: 0 = the beat, then subdivisions
   let beatCounter = 0
   let barPos = 0               // position in the bar of the next beat to schedule
   const notesInQueue = []      // scheduled beats awaiting their moment (for visuals)
@@ -102,34 +105,49 @@ export function useMetronome() {
     osc.stop(time + duration)
   }
 
-  /** Synthesise one click at a precise audio-clock time, as its beat's accent says. */
-  function scheduleClick(beatNumber, time) {
-    const { beats, accents } = meter.value
+  /** One click: a tick (quick attack, exponential decay) or a flat beep. */
+  function click(frequency, time, loudness) {
+    tone(frequency, time, (g, peak) => {
+      if (soundType.value !== 'Tick') return 0.05 // Beep: flat tone.
+      g.exponentialRampToValueAtTime(peak * 0.3, time + 0.02)
+      g.exponentialRampToValueAtTime(0.001, time + 0.07)
+      return 0.07
+    }, loudness)
+  }
+
+  /** A beat at a precise audio-clock time; beat 1 is accented if that's switched on. */
+  function scheduleBeat(beatNumber, time) {
+    const { beats, accentFirst } = meter.value
     const pos = barPos % beats
     barPos = (pos + 1) % beats
-    const level = accents[pos]
-    if (level !== SILENT) {
-      const accented = level === ACCENT
-      tone(accented ? ACCENT_HZ : CLICK_HZ, time, (g, peak) => {
-        if (soundType.value !== 'Tick') return 0.05 // Beep: flat tone.
-        // Traditional click: quick attack then exponential decay.
-        g.exponentialRampToValueAtTime(peak * 0.3, time + 0.02)
-        g.exponentialRampToValueAtTime(0.001, time + 0.07)
-        return 0.07
-      }, accented ? 1 : NORMAL_GAIN)
-    }
-    // Silent beats still count, so the beat display keeps its place in the bar.
+    if (!accentFirst) click(CLICK_HZ, time, 1)
+    else if (pos === 0) click(ACCENT_HZ, time, 1)
+    else click(CLICK_HZ, time, BEAT_GAIN_WITH_ACCENT)
     notesInQueue.push({ beat: beatNumber, pos, time })
   }
 
-  /** Schedule every beat that falls within the look-ahead window. */
+  /**
+   * Schedule every click (beats and subdivisions) that falls within the look-ahead
+   * window. Subdivisions go through here too, rather than being queued a whole beat
+   * ahead, so stopping cuts them off straight away.
+   */
   function scheduler() {
-    while (nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {
-      scheduleClick(beatCounter, nextNoteTime)
-      // Reading bpm here each loop makes tempo changes phase-continuous:
-      // already-scheduled beats play, future beats use the new tempo.
-      nextNoteTime += 60 / bpm.value
-      beatCounter++
+    for (;;) {
+      const pulses = subdivisionPulses(meter.value.subdivision)
+      // Reading bpm here each time makes tempo changes phase-continuous: clicks already
+      // scheduled play, later ones use the new tempo.
+      const beatLength = 60 / bpm.value
+      if (pulseIndex >= pulses.length) {
+        beatStartTime += beatLength
+        pulseIndex = 0
+      }
+      const time = beatStartTime + pulses[pulseIndex] * beatLength
+      if (time >= ctx.currentTime + SCHEDULE_AHEAD) return
+      if (pulseIndex === 0) scheduleBeat(beatCounter++, time)
+      // Changing the subdivision or tempo mid-beat can put an in-between click in the
+      // past; skip it rather than play it late.
+      else if (time >= ctx.currentTime) click(CLICK_HZ, time, SUBDIVISION_GAIN)
+      pulseIndex++
     }
   }
 
@@ -158,7 +176,8 @@ export function useMetronome() {
     currentBeat.value = 0
     barBeat.value = -1
     notesInQueue.length = 0
-    nextNoteTime = ctx.currentTime + 0.05 // small offset so the first beat isn't clipped
+    beatStartTime = ctx.currentTime + 0.05 // small offset so the first beat isn't clipped
+    pulseIndex = 0
     schedulerId = setInterval(scheduler, LOOKAHEAD_MS)
     rafId = requestAnimationFrame(drawLoop)
     isRunning.value = true
