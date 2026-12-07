@@ -47,8 +47,9 @@ item reaches "Next".
 
 - ~~Song-length steps for the goal builder~~ Done (v1). Optional Steps and Song (m:ss)
   fields: each tempo step is a whole number of plays, the adjusted total is shown, and the
-  running view shows "Play X of N". Possible follow-ups: a minutes / plays switch on each
-  block in the editor, and a small tempo staircase preview before starting.
+  running view shows "Play X of N". Follow-ups done: a Minutes / Plays switch for the
+  plan's steps (when a song length is known), and a tempo staircase chart that previews
+  the plan and shows progress during a session.
 - ~~Time signatures, accent and subdivisions~~ Done (v1). Quick picks 2/4, 3/4, 4/4
   and 6/8, or Custom (1 to 16 over 4 or 8). BPM counts the bottom-number note. A switch
   accents beat 1 (higher and louder). Subdivisions add quiet clicks between beats:
