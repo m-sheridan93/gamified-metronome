@@ -12,6 +12,8 @@ security decisions are made deliberately rather than under pressure. Companions:
 - **We never handle passwords ourselves.** Sign-in goes through a managed provider.
 - **Provider: Neon** (Postgres database, with Neon Auth for sign-in and the Data API for
   the app). Schema and setup steps are in `db/`.
+- **First sign-in method: email one-time codes**, with no social login yet, so neither
+  Sign in with Apple nor a paid Apple developer account is needed (see "Sign-in methods").
 - **Local-first:** the app stays fully usable without an account. Signing in is optional
   and uploads the user's existing on-device data.
 
@@ -30,7 +32,7 @@ Add accounts when one of these is actually wanted, not before:
   argon2), email verification, password reset, brute-force protection, OAuth, session
   tokens, and multi-factor auth.
 - **Prefer no passwords at all.** A password we never store can't leak. Lead with
-  passwordless options: magic link (email a sign-in link), Sign in with Apple, Google.
+  passwordless options: email one-time codes first, then Sign in with Apple and Google.
 - **Collect the minimum.** Only store what a feature needs. Onboarding answers are low
   sensitivity but still personal data under GDPR.
 - **Every table is private by default.** Access rules live in the database (Row Level
@@ -47,16 +49,54 @@ Add accounts when one of these is actually wanted, not before:
 
 ## Sign-in methods
 
-- **Magic link (email):** default for everyone. No password to forget or leak.
-- **Sign in with Apple:** needed on iOS anyway (see app store rules) and privacy friendly
-  (users can hide their email).
-- **Google:** convenient on Android and web.
-- **Email + password:** optional. If offered, the provider stores and hashes passwords;
-  our code and database never see them.
+Researched December 2026 (sources at the end of this section).
 
-On mobile (Capacitor), magic links and OAuth redirect back into the app via a deep link
-(custom URL scheme / universal links). Sessions should be kept in secure device storage
-rather than plain `localStorage`.
+**Start with email one-time codes only.** The user types their email, gets a 6-digit
+code, and types it in. No password to forget or leak, and no redirects.
+
+- **Why not Apple and Google straight away:**
+  - App Store guideline 4.8 only requires Sign in with Apple (or an equivalent) when an
+    app offers a third-party or social login such as Google. An app that uses only its
+    own sign-in (email codes) is exempt.
+  - Sign in with Apple needs the paid Apple Developer Program ($99 a year); the free
+    Personal Team can't add the capability. The same goes for Universal Links, which
+    social sign-in needs in production (below).
+- **Later, for an App Store release:** add Sign in with Apple and Google together, once
+  there's a paid developer account and a domain for Universal Links.
+- **Email + password:** possible, but not planned; codes are simpler and safer.
+
+### What Neon Auth supports
+
+- Neon's managed auth (Managed Better Auth) supports email + password, email one-time
+  codes, and OAuth with Google, GitHub, Vercel, Microsoft, Apple and Discord. Apple was
+  added in late October 2026. It needs a Services ID, Team ID, Key ID and the `.p8` key,
+  and Apple only accepts an HTTPS return URL (Neon's own callback).
+- Free plan: up to 60,000 monthly active users per project.
+- In-app account deletion is required by guideline 5.1.1(v) for any app that lets
+  people create an account.
+
+### Making it work in the iOS app
+
+- Neon's web client keeps the session in a cookie on Neon's domain. iOS web views block
+  cookies from other domains, so that flow doesn't work inside the app.
+- Neon's Capacitor guide uses **`@capgo/capacitor-neon`**, a community plugin by Capgo
+  (not an official Neon SDK; version 8 for Capacitor 8). It signs in from native code,
+  keeps the session in the iOS Keychain (meeting the "secure storage" rule below), and
+  gives the app a 15-minute JWT for the Data API, refreshed automatically. It supports
+  email + password, email one-time codes, and OAuth with Google, GitHub and Vercel
+  through the system browser. Its guide doesn't mention Apple.
+- Managed Better Auth only redirects to http(s) URLs on trusted domains, not custom URL
+  schemes, so OAuth in production needs Universal Links on our own domain. Email codes
+  need no redirect at all, which is another reason to start with them.
+- The plugin doesn't work on the web (every method throws), so the web build would need
+  Neon's browser client, or could stay local-only.
+
+Sources: [Neon OAuth setup](https://neon.com/docs/auth/guides/setup-oauth),
+[Neon changelog, 30 Oct 2026](https://neon.com/docs/changelog/2026-10-30),
+[About Managed Better Auth](https://neon.com/docs/auth/about),
+[Neon Capacitor guide](https://neon.com/guides/capgo-capacitor-neon),
+[App Store Review Guidelines 4.8 and 5.1.1](https://developer.apple.com/app-store/review/guidelines/),
+[Sign in with Apple requires program membership](https://developer.apple.com/forums/thread/766107).
 
 ## Data model
 
@@ -127,7 +167,10 @@ the author's computer, kept in `.env.local`.
 ## Open questions
 
 - Which trigger (backup, sync, or social) will actually prompt adding accounts?
-- Check that Neon Auth supports Sign in with Apple (needed on iOS if Google is offered)
-  and redirects back into the Capacitor app via a deep link, before building sign-in.
+- ~~Does Neon Auth support Sign in with Apple and redirects into the app?~~ Answered in
+  "Sign-in methods": Apple yes, but social sign-in needs a paid developer account and
+  Universal Links, so the first version uses email codes only.
+- Is the community `@capgo/capacitor-neon` plugin acceptable, or should sign-in be a
+  small plugin of our own (like KeepAwake)? Check its maintenance and code before use.
 - Teacher mode needs shared access between users; its RLS policies are more complex and
   should get their own plan when it's in scope.
